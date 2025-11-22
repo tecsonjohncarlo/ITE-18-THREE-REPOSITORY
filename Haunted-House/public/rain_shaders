@@ -1,0 +1,57 @@
+replace the rain drops to make it look more dynamic
+// RAIN SHADER
+const rainSpeeds = new Float32Array(rainCount)
+for (let i = 0; i < rainCount; i++) {
+  rainSpeeds[i] = 5.0 + Math.random() * 10.0  // 5–15 speed range
+}
+rainGeometry.setAttribute('aSpeed', new THREE.BufferAttribute(rainSpeeds, 1))
+
+const rainVertexShader = `
+  attribute float aSpeed;
+  uniform float uTime;
+
+  void main() {
+    vec3 pos = position;
+
+    // make raindrop fall continuously and reset after reaching ground (y=0)
+    pos.y = mod(position.y - uTime * aSpeed, 30.0);
+
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+
+    // Size of each raindrop (smaller when farther away)
+    gl_PointSize = 10.0 * (1.0 / -mvPosition.z);
+  }
+`;
+
+const rainFragmentShader = `
+  void main() {
+    // create smooth fade for edges of drops
+    float d = length(gl_PointCoord - vec2(0.5));
+    float alpha = 1.0 - smoothstep(0.3, 0.5, d);
+
+    // white-blue tint
+    gl_FragColor = vec4(83, 120, 158, alpha);
+  }
+`;
+
+const rainUniforms = {
+  uTime: { value: 0 }
+};
+
+const rainMaterial = new THREE.ShaderMaterial({
+  uniforms: rainUniforms,
+  vertexShader: rainVertexShader,
+  fragmentShader: rainFragmentShader,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending
+});
+
+
+const rain = new THREE.Points(rainGeometry, rainMaterial)
+scene.add(rain)
+
+
+//in tick() funtion
+rainMaterial.uniforms.uTime.value = elapsedTime;
